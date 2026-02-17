@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bruijnmeth"
+version = "0.1.0"
+description = "Binary de Bruijn multigraph utilities for methylation sequence counting and generation."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[dependency-groups]
+analysis = [
+    "marimo>=0.10.0",
+    "matplotlib>=3.10.8",
+    "polars>=1.0.0"
+]
+dev = [
+    "ruff>=0.6.0",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.uv]
+default-groups = []
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"

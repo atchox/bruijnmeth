@@ -38,7 +38,7 @@ Run the basic library example:
 uv run scripts/example.py
 ```
 
-Generate synthetic tabular test data under `gen/` compatible with [yamet](https://www.github.com/imallona/yamet):
+Generate synthetic tabular test data under `gen/` compatible with [yamet](https://github.com/imallona/yamet):
 
 ```bash
 uv run --group analysis scripts/yamet_test_data.py

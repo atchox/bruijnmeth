@@ -14,7 +14,7 @@ DISTRIBUTIONS: dict[str, Dict[str, int]] = {
 }
 
 CHROMOSOME = "chrBr"
-N_SAMPLES_PER_DISTRIBUTION = 5
+N_SAMPLES_PER_DISTRIBUTION = 3
 OUT_DIR = Path("gen")
 
 

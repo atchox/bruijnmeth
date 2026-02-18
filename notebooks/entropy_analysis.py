@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import marimo
 
 __generated_with = "0.19.11"
@@ -13,11 +11,11 @@ def _():
     import polars as pl
     import random
 
-    from bruijnmeth import BinaryDeBruijn, sample_entropy_binary_exact
+    from bruijnmeth import BinaryDeBruijn, sample_entropy_binary_exact, avg_meth
 
     distributions: dict[str, dict[str, int]] = {
         "dist_a": {"00": 8, "01": 7, "10": 7, "11": 7},
-        "dist_b": {"00": 4, "01": 10, "10": 10, "11": 5},
+        "dist_b": {"00": 5, "01": 10, "10": 10, "11": 4},
         "dist_c": {"00": 12, "01": 3, "10": 3, "11": 11},
     }
     return (
@@ -28,6 +26,7 @@ def _():
         plt,
         random,
         sample_entropy_binary_exact,
+        avg_meth,
     )
 
 
@@ -39,8 +38,9 @@ def _(mo):
 
     This notebook:
     - samples sequences from three fixed 2-mer distributions
-    - computes sample entropy for each sampled sequence
-    - plots entropy by distribution
+    - computes sample entropy and average methylation for each sampled sequence
+    - plots sample entropy by distribution (boxplot)
+    - plots sample entropy against average methylation, coloured by distribution
     """
     )
     return
@@ -67,6 +67,7 @@ def _(
     pl,
     sample_count,
     sample_entropy_binary_exact,
+    avg_meth,
     seed,
 ):
     requested = int(sample_count.value)
@@ -86,6 +87,7 @@ def _(
 
         # Offset seed per distribution so reruns are deterministic but not identical between groups.
         seqs = graph.generate_sequences(k=requested, seed=base_seed + i)
+        seqs = [seq + "0" for seq in seqs]
         status_rows.append(
             {
                 "distribution": dist_name,
@@ -97,6 +99,7 @@ def _(
 
         for j, seq in enumerate(seqs, start=1):
             sampen, a, b = sample_entropy_binary_exact(seq, entropy_window)
+            meth = avg_meth(seq, entropy_window)
             rows.append(
                 {
                     "distribution": dist_name,
@@ -104,6 +107,7 @@ def _(
                     "sequence": seq,
                     "length": len(seq),
                     "entropy_w": entropy_window,
+                    "avg_meth": float(meth),
                     "sampen": float(sampen),
                     "A": int(a),
                     "B": int(b),
@@ -130,32 +134,59 @@ def _(entropy_df, mo, status_df):
 
 @app.cell
 def _(entropy_df, pl, plt, random):
-    finite = entropy_df.filter(pl.col("sampen").is_finite())
+    plot_finite = entropy_df.filter(pl.col("sampen").is_finite())
 
-    fig, ax = plt.subplots(figsize=(8, 4))
-    if finite.height == 0:
-        ax.text(0.5, 0.5, "No finite entropy values.", ha="center", va="center")
-        ax.set_axis_off()
+    combined_fig, combined_axes = plt.subplots(
+        1,
+        2,
+        figsize=(11, 4),
+        gridspec_kw={"width_ratios": [3, 1]},
+    )
+    box_ax, scatter_ax = combined_axes
+
+    if plot_finite.height == 0:
+        box_ax.text(0.5, 0.5, "No finite entropy values.", ha="center", va="center")
+        box_ax.set_axis_off()
+        scatter_ax.set_axis_off()
     else:
-        groups = sorted(finite.get_column("distribution").unique().to_list())
-        data: list[list[float]] = [
-            finite.filter(pl.col("distribution") == g).get_column("sampen").to_list()
-            for g in groups
+        plot_groups = sorted(plot_finite.get_column("distribution").unique().to_list())
+
+        box_data: list[list[float]] = [
+            plot_finite.filter(pl.col("distribution") == group_name)
+            .get_column("sampen")
+            .to_list()
+            for group_name in plot_groups
         ]
+        box_ax.boxplot(box_data, tick_labels=plot_groups, showfliers=False)
 
-        ax.boxplot(data, tick_labels=groups, showfliers=False)
+        jitter_rng = random.Random(0)
+        for box_x, box_values in enumerate(box_data, start=1):
+            jitter_x = [box_x + (jitter_rng.random() - 0.5) * 0.16 for _ in box_values]
+            box_ax.scatter(jitter_x, box_values, s=18, alpha=0.7)
 
-        rng = random.Random(0)
-        for x, values in enumerate(data, start=1):
-            jitter = [x + (rng.random() - 0.5) * 0.16 for _ in values]
-            ax.scatter(jitter, values, s=18, alpha=0.7)
+        box_ax.set_xlabel("Distribution")
+        box_ax.set_ylabel("Sample Entropy")
+        box_ax.set_title("Sample Entropy by Distribution")
 
-        ax.set_xlabel("Distribution")
-        ax.set_ylabel("Sample Entropy")
-        ax.set_title("Sample Entropy by Distribution")
+        cmap = plt.get_cmap("tab10")
+        for color_idx, group_name in enumerate(plot_groups):
+            group_df = plot_finite.filter(pl.col("distribution") == group_name)
+            scatter_ax.scatter(
+                group_df.get_column("avg_meth").to_list(),
+                group_df.get_column("sampen").to_list(),
+                s=28,
+                alpha=0.75,
+                color=cmap(color_idx),
+                label=group_name,
+            )
 
-    fig.tight_layout()
-    fig
+        scatter_ax.set_xlabel("Avg Methylation")
+        scatter_ax.set_ylabel("Sample Entropy")
+        scatter_ax.set_title("Entropy vs Methylation")
+        scatter_ax.legend(title="Distribution", loc="best", fontsize=8)
+
+    combined_fig.tight_layout()
+    combined_fig
     return
 
 

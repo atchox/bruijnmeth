@@ -15,6 +15,20 @@ def int_to_bits(x: int, length: int) -> str:
     return format(x, f"0{length}b")
 
 
+def avg_meth(seq: str, w: int) -> float:
+    """
+    Average methylation over ``seq[: len(seq) - w]``.
+    """
+    if any(c not in "01" for c in seq):
+        raise ValueError("seq must be a binary string of '0'/'1'")
+    if w < 1:
+        raise ValueError("w must be >= 1")
+    n = len(seq) - w
+    if n <= 0:
+        raise ValueError("seq length must be >= w")
+    return sum(int(c) for c in seq[:n]) / n
+
+
 def sample_entropy_binary_exact(seq: str, w: int) -> tuple[float, int, int]:
     """
     Sample entropy for a binary string `seq` using exact-match distance on linear windows.

@@ -5,6 +5,7 @@
 
 # Python bytecode and caches
 __pycache__/
+__marimo__/
 *.py[cod]
 *.pyo
 *.pyd
